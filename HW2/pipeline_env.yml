@@ -1,0 +1,17 @@
+name: nf-pipeline
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+
+dependencies:
+  - python=3.10
+  - openjdk=11
+  - nextflow
+  - sra-tools
+  - fastqc
+  - trimmomatic
+  - spades
+  - bwa
+  - matplotlib
+  - samtools
