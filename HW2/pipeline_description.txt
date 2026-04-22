@@ -1,0 +1,159 @@
+Nextflow Genome Analysis Pipeline Overview
+
+This Nextflow DSL2 pipeline performs a complete short-read sequencing analysis workflow, including:
+
+SRA/FASTQ input handling
+Quality control (raw and trimmed reads)
+Read trimming
+De novo assembly (optional reference generation)
+Read mapping
+Coverage calculation and visualization
+
+The pipeline is designed for both FASTQ files and SRA accession IDs (e.g. SRR/DRR).
+
+Input Requirements
+
+The pipeline accepts:
+
+FASTQ file(s)
+Example:
+--input sample.fastq
+SRA/DRR/SRR accession ID
+Example:
+--input DRR030302
+
+Optional reference genome:
+--ref reference.fasta
+
+If no reference is provided, a de novo assembly is generated using SPAdes.
+
+Parameters
+
+--input Input FASTQ file or SRA accession (required)
+--ref Reference genome FASTA (optional)
+--outdir Output directory (default: results)
+
+Workflow steps
+
+INPUT HANDLING
+
+If input is FASTQ → used directly
+If input is SRA ID → downloaded using fasterq-dump
+
+RAW QUALITY CONTROL
+
+Tool: FastQC
+Output: QC reports for raw reads
+
+READ TRIMMING
+
+Tool: Trimmomatic
+Paired-end or single-end detection
+Sliding window trimming (4:20)
+Minimum length: 50 bp
+
+TRIMMED QUALITY CONTROL
+
+Tool: FastQC
+Output: QC reports for cleaned reads
+
+REFERENCE HANDLING
+
+If --ref provided → used directly
+If not provided → de novo assembly via SPAdes
+
+READ MAPPING
+
+Tools:
+BWA-MEM (alignment)
+SAMtools (sorting + indexing)
+
+Output:
+
+-Sorted BAM file
+-BAM index (.bai)
+
+COVERAGE ANALYSIS
+
+Tool: samtools depth + Python
+Outputs:
+-Coverage curve (main contig)
+-Coverage histogram
+-Coverage statistics file
+-Output Directory Structure
+
+results/
+│
+├── input/
+│ ├── *.fastq # Downloaded SRA reads
+│
+├── qc_raw/
+│ ├── *_fastqc.html # Raw read QC reports
+│ ├── *_fastqc.zip
+│
+├── trimmed/
+│ ├── trimmed.fastq # Cleaned reads
+│
+├── qc_trim/
+│ ├── *_fastqc.html # Trimmed read QC reports
+│ ├── *_fastqc.zip
+│
+├── assembly/
+│ ├── contigs.fasta # De novo assembly (if used)
+│
+├── mapping/
+│ ├── mapped.bam # Sorted alignment BAM
+│ ├── mapped.bam.bai # BAM index
+│
+├── coverage/
+│ ├── coverage_main_contig.pdf # Coverage plot (main contig)
+│ ├── coverage_histogram.pdf # Coverage distribution
+│ ├── coverage_stats.txt # Summary statistics
+│
+
+Coverage Output Description
+
+-coverage_main_contig.pdf 
+Line plot of read depth across the longest contig
+
+-coverage_histogram.pdf
+Distribution of coverage across all contigs
+
+-coverage_stats.txt
+contains:
+
+Main contig name
+Mean coverage
+Minimum coverage
+Maximum coverage
+
+Software Requirements:
+
+-Nextflow ≥ 24.x
+-FastQC
+-Trimmomatic
+-BWA
+-SAMtools
+-SPAdes
+-Python 3
+-matplotlib
+
+Execution Example:
+
+nextflow run main.nf
+--input DRR030302
+--outdir results
+
+or
+
+nextflow run main.nf
+--input sample.fastq
+--ref reference.fasta
+--outdir results
+
+Notes:
+
+-Pipeline automatically detects FASTQ vs SRA input
+-Coverage is computed only for mapped BAM files
+-De novo assembly is used only if no reference is provided
+
