@@ -1,0 +1,84 @@
+Variant Calling Nextflow Pipeline
+
+A reproducible bioinformatics pipeline for read preprocessing, quality control, genome assembly, and variant calling using Nextflow with containerized tools (Docker/Singularity).
+
+------------------------------------------------------------
+OVERVIEW
+
+This pipeline processes raw sequencing reads and performs:
+
+1. Quality control (FASTQC) – raw and trimmed reads
+2. Read trimming (Trimmomatic / Cutadapt)
+3. Genome assembly (SPAdes)
+4. Read alignment (BWA / Bowtie2)
+5. Variant calling (GATK / bcftools)
+6. Coverage and summary statistics
+
+The workflow is fully reproducible using containers and supports local execution or HPC systems.
+
+------------------------------------------------------------
+REQUIREMENTS
+
+- Nextflow >= 22.10
+- Docker or Singularity
+- Linux
+- Optional: Conda (if not using containers)
+
+------------------------------------------------------------
+USAGE
+
+1. Run pipeline (Docker profile)
+
+nextflow run main.nf -profile docker
+
+2. Run with custom input
+
+nextflow run main.nf -profile docker --reads "data/*_{R1,R2}.fastq.gz" --genome "ref.fasta"
+
+3. Resume interrupted run
+
+nextflow run main.nf -profile docker -resume
+
+------------------------------------------------------------
+OUTPUT STRUCTURE
+
+results/
+│
+├── fastqc_raw/        -> QC reports for raw reads
+├── fastqc_trim/       -> QC reports after trimming
+├── trimmed_reads/     -> cleaned FASTQ files
+├── assembly/          -> SPAdes contigs and assemblies
+├── alignment/         -> BAM files and indexes
+├── variants/          -> VCF files (raw and filtered)
+├── coverage/          -> coverage statistics
+└── multiqc/           -> aggregated QC report
+
+------------------------------------------------------------
+TEST DATASET
+
+Small dataset for testing:
+
+SRR1553428
+
+Run example:
+
+nextflow run main.nf -profile container --input SRR1553428
+
+------------------------------------------------------------
+DOCKER IMAGE
+
+bionicdx/nf-pipeline:latest
+
+Build and push:
+
+docker build -t bionicdx/nf-pipeline:latest docker/
+docker push /nf-pipeline:latest
+
+------------------------------------------------------------
+FEATURES
+
+- Fully reproducible workflow
+- Containerized execution
+- Resume support (-resume)
+- Modular pipeline design
+- Scalable from laptop to HPC
