@@ -1,12 +1,13 @@
 process TRIM {
 
-    publishDir "${params.outdir}/trimmed", mode: 'copy'
-
     input:
-    path reads
+    tuple val(acc), path(reads)
 
     output:
-    path "trimmed.fastq"
+    tuple val(acc),
+          path("${acc}_R1.fastq"),
+          path("${acc}_R2.fastq"),
+          emit: reads
 
     script:
     """
@@ -16,18 +17,14 @@ process TRIM {
 
         trimmomatic PE \
             *_1.fastq *_2.fastq \
-            trimmed_1.fastq trimmed_1.unpaired.fastq \
-            trimmed_2.fastq trimmed_2.unpaired.fastq \
+            ${acc}_R1.fastq /dev/null \
+            ${acc}_R2.fastq /dev/null \
             SLIDINGWINDOW:4:20 MINLEN:50
-
-        cat trimmed_1.fastq trimmed_2.fastq > trimmed.fastq
 
     else
         trimmomatic SE \
-            $reads \
-            trimmed.fastq \
-            SLIDINGWINDOW:4:20 MINLEN:50
+            *.fastq \
+            ${acc}_R1.fastq
     fi
     """
 }
-

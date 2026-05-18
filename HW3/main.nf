@@ -1,34 +1,27 @@
 nextflow.enable.dsl=2
 
-// =============================
-// IMPORT MODULES
-// =============================
-include { SRA_DOWNLOAD }   from './modules/sra_download'
-include { FASTQC_RAW; FASTQC_TRIM } from './modules/fastqc'
-include { TRIM }           from './modules/trim'
-include { SPADES }         from './modules/spades'
-include { MAP }            from './modules/map'
-include { COVERAGE }       from './modules/coverage'
+// =====================
+// MODULES
+// =====================
+include { SRA_DOWNLOAD }    from './modules/sra_download'
+include { FASTQC_RAW }      from './modules/fastqc'
+include { FASTQC_TRIM }     from './modules/fastqc'
+include { TRIM }            from './modules/trim'
+include { SPADES }          from './modules/spades'
+include { MAP }             from './modules/map'
+include { COVERAGE }        from './modules/coverage'
 include { VARIANT_CALLING } from './modules/variant_calling'
 
 
-// =============================
-// WORKFLOW
-// =============================
 workflow {
 
-    // -------------------------
-    // INPUT CHECK
-    // -------------------------
     if (!params.input)
-        error "ERROR: provide --input (FASTQ file or SRA ID)"
+        error "Provide --input"
 
     // -------------------------
-    // INPUT CHANNEL
+    // INPUT
     // -------------------------
-    reads_ch = (file(params.input).exists())
-        ? Channel.of(params.input)
-        : SRA_DOWNLOAD(params.input)
+    reads_ch = SRA_DOWNLOAD(Channel.of(params.input)).reads
 
     // -------------------------
     // RAW QC
@@ -36,34 +29,47 @@ workflow {
     FASTQC_RAW(reads_ch)
 
     // -------------------------
-    // TRIMMING
+    // TRIM
     // -------------------------
-    trimmed_ch = TRIM(reads_ch)
+    trimmed_ch = TRIM(reads_ch).reads
 
     // -------------------------
-    // TRIMMED QC
+    // TRIM QC
     // -------------------------
     FASTQC_TRIM(trimmed_ch)
 
     // -------------------------
-    // REFERENCE (USER OR ASSEMBLY)
+    // REFERENCE
     // -------------------------
-    ref_ch = params.ref
-        ? Channel.of(params.ref)
-        : SPADES(trimmed_ch)
+    // decide if reference is provided
+    if( params.ref ) {
+
+        ref_ch = Channel.fromPath(params.ref)
+
+    } else {
+
+        ref_ch = SPADES(trimmed_ch).contigs
+    }
+
+
 
     // -------------------------
     // MAPPING
     // -------------------------
-    bam_ch = MAP(trimmed_ch, ref_ch)
+    bam_input = trimmed_ch.combine(ref_ch)
 
-    // -------------------------
-    // COVERAGE
-    // -------------------------
-    COVERAGE(bam_ch)
+    bam_ch = MAP(bam_input)
 
-    // -------------------------
-    // VARIANT CALLING
-    // -------------------------
-    VARIANT_CALLING(bam_ch, ref_ch)
+
+   // -------------------------
+   // COVERAGE
+   // -------------------------
+   COVERAGE(bam_ch)
+
+
+   // -------------------------
+   // VARIANT CALLING (FIXED)
+   // -------------------------
+   variant_input = bam_ch.combine(ref_ch)
+   VARIANT_CALLING(variant_input)
 }

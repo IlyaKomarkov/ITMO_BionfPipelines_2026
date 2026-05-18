@@ -1,31 +1,34 @@
 process FASTQC_RAW {
 
-    publishDir "${params.outdir}/qc_raw", mode: 'copy'
+    publishDir "${params.outdir}/fastqc_raw", mode: 'copy'
 
     input:
-    path reads
+    tuple val(sample_id), path(reads)
 
     output:
-    path "*_fastqc.*"
+    path "*_fastqc.zip", emit: fastqc_raw
 
     script:
     """
-    fastqc $reads -o .
+    set -euo pipefail
+
+    fastqc ${reads}
     """
 }
 
+
 process FASTQC_TRIM {
 
-    publishDir "${params.outdir}/qc_trim", mode: 'copy'
+    tag "$acc"
 
     input:
-    path reads
+    tuple val(acc), path(r1), path(r2)
 
     output:
-    path "*_fastqc.*"
+    tuple val(acc), path("*_fastqc.zip"), emit: fastqc
 
     script:
     """
-    fastqc $reads -o .
+    fastqc ${r1} ${r2}
     """
 }

@@ -1,13 +1,16 @@
 process SRA_DOWNLOAD {
+
+    tag "$acc"
+
     input:
-    val id
+    val(acc)
 
     output:
-    path "*.fastq"
+    tuple val(acc), path("*.fastq"), emit: reads
 
     script:
     """
-    fasterq-dump $id --split-files -O .
-    cat ${id}_*.fastq > ${id}.fastq
+    set -euo pipefail
+    fasterq-dump $acc --split-files -O .
     """
 }

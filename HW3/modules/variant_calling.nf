@@ -1,29 +1,21 @@
 process VARIANT_CALLING {
 
-    tag "variant_calling"
-
-    publishDir "${params.outdir}/variants", mode: 'copy'
+    tag "$acc"
 
     input:
-    path bam
-    path ref
+    tuple val(acc), path(bam), path(ref)
 
     output:
-    path "variants.vcf"
+    tuple val(acc), path("${acc}.vcf"), emit: vcf
 
     script:
     """
     set -euo pipefail
 
-    # -----------------------------
-    # Index reference (required)
-    # -----------------------------
-    samtools faidx $ref
+    # index reference (required for bcftools)
+    samtools faidx ${ref}
 
-    # -----------------------------
-    # Call variants
-    # -----------------------------
-    bcftools mpileup -f $ref $bam | \
-    bcftools call -mv -Ov -o variants.vcf
+    bcftools mpileup -f ${ref} ${bam} | \
+        bcftools call -mv -Ov -o ${acc}.vcf
     """
 }

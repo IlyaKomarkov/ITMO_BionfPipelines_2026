@@ -3,7 +3,7 @@ process COVERAGE {
     publishDir "${params.outdir}/coverage", mode: 'copy'
 
     input:
-    path bam
+    tuple val(acc), path(bam)
 
     output:
     path "coverage_main_contig.pdf"
@@ -15,7 +15,7 @@ process COVERAGE {
     set -euo pipefail
 
     # Generate depth
-    samtools depth $bam > depth.txt
+    samtools depth ${bam} > depth.txt
 
     python - << 'EOF'
 import matplotlib.pyplot as plt
