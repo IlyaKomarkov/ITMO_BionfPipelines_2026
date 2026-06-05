@@ -1,0 +1,236 @@
+VARIANT CALLING NEXTFLOW PIPELINE
+==================================
+
+A reproducible bioinformatics pipeline for read preprocessing, quality control, 
+genome assembly, variant calling, and filtering using Nextflow with Conda/Docker 
+support and multi-sample CSV input.
+
+
+OVERVIEW
+--------
+
+This pipeline processes raw sequencing reads and performs:
+
+1. Read download – SRA fastq-dump from NCBI
+2. Quality control (FASTQC) – raw and trimmed reads
+3. Read trimming (Trimmomatic) – adapter and quality trimming
+4. Genome assembly (SPAdes) – de novo assembly
+5. Read alignment (BWA) – mapping to reference or assembled contigs
+6. Variant calling (bcftools) – SNP/indel detection
+7. Variant filtering – quality and depth filtering
+8. Coverage analysis – depth plots and statistics
+
+
+REQUIREMENTS
+------------
+
+- Nextflow >= 22.10
+- Conda (with environment file) or Docker
+- Linux
+
+
+QUICK START
+-----------
+
+Single sample:
+  nextflow run main.nf -profile container --input SRR1553428
+
+Multi-sample via CSV:
+  nextflow run main.nf -profile container --csv samples.csv
+
+With custom reference genome:
+  nextflow run main.nf -profile container --csv samples.csv --ref reference.fasta
+
+Resume interrupted run:
+  nextflow run main.nf -profile container --csv samples.csv -resume
+
+Dry run with stubs (test pipeline structure without running tools):
+  nextflow run main.nf -profile container --csv samples.csv -stub-run
+
+Local execution with Conda:
+  nextflow run main.nf -profile local --conda_path /path/to/conda/env --csv samples.csv
+
+Local execution with Conda + stub run:
+  nextflow run main.nf -profile local --conda_path /path/to/conda/env --csv samples.csv -stub-run
+
+
+CSV INPUT FORMAT
+----------------
+
+Create a samples.csv file:
+
+  sample_id,group,sra_id
+  sample1,virus_A,SRR1553428
+  sample2,virus_A,SRR1553429
+  sample3,virus_B,SRR1553430
+  sample4,virus_B,SRR1553431
+
+Columns:
+  - sample_id : unique identifier for each sample
+  - group     : group name for batch processing (e.g., virus strain, treatment)
+  - sra_id    : NCBI SRA accession number
+
+
+PARAMETERS
+----------
+
+  --input        null      Single SRA ID (for one sample)
+  --csv          null      CSV file for multi-sample input
+  --ref          null      Reference genome FASTA (optional)
+  --outdir       results   Output directory
+  --conda_path   null      Path to conda environment (local profile)
+
+
+PROFILES
+--------
+
+  local       Local execution with Conda
+  cluster     HPC cluster with SLURM scheduler
+  container   Docker container execution
+
+
+WORKFLOW DIAGRAM
+----------------
+
+  CSV Input / SRA ID
+         |
+         v
+    SRA_DOWNLOAD
+         |
+         +----> FASTQC_RAW
+         |
+         v
+       TRIM
+         |
+         +----> FASTQC_TRIM
+         |
+         v
+      SPADES -----> ref_ch
+         |             |
+         v             |
+        MAP <----------+
+         |
+         +----> COVERAGE
+         |
+         v
+  VARIANT_CALLING <---- ref_ch
+         |
+         v
+  FILTER_VARIANTS
+
+
+OUTPUT STRUCTURE
+----------------
+
+  results/
+  ├── fastqc_raw/                  QC reports for raw reads
+  ├── trimmed_reads/               Cleaned FASTQ files
+  ├── fastqc_trim/                 QC reports after trimming
+  ├── assembly/                    SPAdes contigs
+  ├── alignment/                   BAM files
+  ├── coverage/                    Coverage plots and statistics
+  │   ├── coverage_main_contig.pdf
+  │   ├── coverage_histogram.pdf
+  │   └── coverage_stats.txt
+  ├── variants/                    Raw VCF files
+  └── filtered_variants/           Filtered VCF files (QUAL>30, DP>10)
+
+
+DOCKER
+------
+
+Pull image:
+  docker pull bionicdx/nf-pipeline:latest
+
+Build from source:
+  docker build -t bionicdx/nf-pipeline:latest .
+  docker push bionicdx/nf-pipeline:latest
+
+
+CONDA ENVIRONMENT
+-----------------
+
+Create environment:
+  conda env create -f envs/pipeline_env.yml
+
+Activate environment:
+  conda activate nf-pipeline
+
+
+TOOLS
+-----
+
+  SRA Toolkit      Download reads from NCBI
+  FASTQC           Read quality control
+  Trimmomatic      Adapter/quality trimming
+  SPAdes           De novo genome assembly
+  BWA              Read alignment
+  Samtools         BAM processing and indexing
+  BCFtools         Variant calling and filtering
+  Python/Matplotlib Coverage visualization
+
+
+FEATURES
+--------
+
+  - Multi-sample support via CSV input
+  - Sample grouping (e.g., by virus strain)
+  - Variant filtering (QUAL > 30, DP > 10)
+  - Stub mode for pipeline design and testing
+  - Resume support (-resume)
+  - Modular design with separate process files
+  - Containerized execution (Docker)
+  - HPC-ready (SLURM profile)
+  - Backward compatible (single sample --input mode)
+
+
+STUB RUN (PIPELINE TESTING)
+----------------------------
+
+Stub mode runs the pipeline without executing actual tools – useful for:
+  - Testing pipeline logic and channel connections
+  - Debugging workflow structure
+  - Quick validation before real runs
+
+Example stub commands:
+
+  # Docker stub run
+  nextflow run main.nf -profile container --csv samples.csv -stub-run
+
+  # Local conda stub run
+  nextflow run main.nf -profile local --conda_path ~/miniconda3/envs/nf-pipeline --csv samples.csv -stub-run
+
+  # Single sample stub run
+  nextflow run main.nf -profile container --input SRR1553428 -stub-run
+
+
+TEST DATASET
+------------
+
+  SRR1553428    Test sample (small)
+
+  # Test with stub mode
+  nextflow run main.nf -profile container --input SRR1553428 -stub-run
+
+  # Test with real execution
+  nextflow run main.nf -profile container --input SRR1553428
+
+
+TROUBLESHOOTING
+---------------
+
+Internet connection required for first run:
+  Nextflow downloads dependencies on first execution. If offline, use the 
+  conda-installed Nextflow:
+  
+  ~/miniconda3/envs/nf-pipeline/bin/nextflow run main.nf -profile local --conda_path ~/miniconda3/envs/nf-pipeline --csv samples.csv
+
+SRA download fails:
+  Ensure valid SRA IDs in CSV and internet access to NCBI.
+
+Clean work directory:
+  nextflow clean -f
+
+View execution log:
+  cat .nextflow.log
+

@@ -1,0 +1,5 @@
+sample_id,group,sra_id
+sample1,virus_A,SRR1553428
+sample2,virus_A,SRR1553429
+sample3,virus_B,SRR1553430
+sample4,virus_B,SRR1553431
