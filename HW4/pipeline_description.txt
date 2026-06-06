@@ -1,9 +1,10 @@
 VARIANT CALLING NEXTFLOW PIPELINE
 ==================================
 
-A reproducible bioinformatics pipeline for read preprocessing, quality control, 
-genome assembly, variant calling, and filtering using Nextflow with Conda/Docker 
-support and multi-sample CSV input.
+A bioinformatics pipeline for read preprocessing, quality control,
+genome assembly, variant calling, and filtering using Nextflow with Conda/Docker
+support and multi-sample CSV input. Includes sample grouping/ungrouping for
+batch processing by experimental groups (e.g., virus strains, treatments).
 
 
 OVERVIEW
@@ -17,8 +18,9 @@ This pipeline processes raw sequencing reads and performs:
 4. Genome assembly (SPAdes) – de novo assembly
 5. Read alignment (BWA) – mapping to reference or assembled contigs
 6. Variant calling (bcftools) – SNP/indel detection
-7. Variant filtering – quality and depth filtering
-8. Coverage analysis – depth plots and statistics
+7. Group-based processing – split samples by group, process, join back
+8. Variant filtering – quality and depth filtering
+9. Coverage analysis – depth plots and statistics
 
 
 REQUIREMENTS
@@ -71,6 +73,41 @@ Columns:
   - sra_id    : NCBI SRA accession number
 
 
+GROUPING FEATURE
+----------------
+
+The pipeline implements a 4-step grouping workflow:
+
+  1. READ ALL SAMPLES TO ONE CHANNEL
+     All samples from the CSV are loaded into a single channel.
+
+  2. SPLIT BY GROUP FIELD
+     Samples are split into separate groups using groupTuple()
+     based on the "group" column in the CSV.
+     
+     Example:
+       virus_A -> [sample1, sample2]
+       virus_B -> [sample3, sample4]
+
+  3. PROCESS EACH GROUP
+     Each group is processed independently, allowing group-level
+     operations and reporting.
+     
+     Output during run:
+       Processing group: virus_A
+         Samples in group:
+           - sample1 -> sample1.vcf
+           - sample2 -> sample2.vcf
+       Processing group: virus_B
+         Samples in group:
+           - sample3 -> sample3.vcf
+           - sample4 -> sample4.vcf
+
+  4. JOIN BACK TO ONE CHANNEL
+     After group processing, all samples are merged back into a
+     single channel using flatMap() for final variant filtering.
+
+
 PARAMETERS
 ----------
 
@@ -92,7 +129,7 @@ PROFILES
 WORKFLOW DIAGRAM
 ----------------
 
-  CSV Input / SRA ID
+  CSV Input (all samples)
          |
          v
     SRA_DOWNLOAD
@@ -116,7 +153,51 @@ WORKFLOW DIAGRAM
   VARIANT_CALLING <---- ref_ch
          |
          v
+  ADD GROUP INFO
+         |
+         v
+  SPLIT BY GROUP (groupTuple)
+         |
+    +----+----+
+    |         |
+  virus_A  virus_B
+    |         |
+    +----+----+
+         |
+         v
+  JOIN BACK (flatMap)
+         |
+         v
   FILTER_VARIANTS
+
+
+GROUPING WORKFLOW (Detailed)
+----------------------------
+
+  All samples in one channel:
+  [sample1, virus_A, reads] [sample2, virus_A, reads]
+  [sample3, virus_B, reads] [sample4, virus_B, reads]
+         |
+         v
+  combine() with variant VCFs
+         |
+         v
+  groupTuple(by: group)
+         |
+    +----+----+
+    |         |
+  virus_A  virus_B
+    |         |
+  sample1  sample3
+  sample2  sample4
+    |         |
+    +----+----+
+         |
+         v
+  flatMap() back to single channel
+         |
+         v
+  [sample1, vcf] [sample2, vcf] [sample3, vcf] [sample4, vcf]
 
 
 OUTPUT STRUCTURE
@@ -174,7 +255,10 @@ FEATURES
 --------
 
   - Multi-sample support via CSV input
-  - Sample grouping (e.g., by virus strain)
+  - Sample grouping by experimental group (e.g., virus strain)
+  - Group splitting with groupTuple()
+  - Group joining with flatMap()
+  - Per-group processing and reporting
   - Variant filtering (QUAL > 30, DP > 10)
   - Stub mode for pipeline design and testing
   - Resume support (-resume)
@@ -190,11 +274,12 @@ STUB RUN (PIPELINE TESTING)
 Stub mode runs the pipeline without executing actual tools – useful for:
   - Testing pipeline logic and channel connections
   - Debugging workflow structure
+  - Validating grouping/ungrouping logic
   - Quick validation before real runs
 
 Example stub commands:
 
-  # Docker stub run
+  # Docker stub run (multi-sample with grouping)
   nextflow run main.nf -profile container --csv samples.csv -stub-run
 
   # Local conda stub run
@@ -208,12 +293,22 @@ TEST DATASET
 ------------
 
   SRR1553428    Test sample (small)
+  SRR1553429    Test sample (small)
+  SRR1553430    Test sample (small)
+  SRR1553431    Test sample (small)
+
+  # Create test CSV:
+  echo "sample_id,group,sra_id" > samples.csv
+  echo "sample1,virus_A,SRR1553428" >> samples.csv
+  echo "sample2,virus_A,SRR1553429" >> samples.csv
+  echo "sample3,virus_B,SRR1553430" >> samples.csv
+  echo "sample4,virus_B,SRR1553431" >> samples.csv
 
   # Test with stub mode
-  nextflow run main.nf -profile container --input SRR1553428 -stub-run
+  nextflow run main.nf -profile container --csv samples.csv -stub-run
 
   # Test with real execution
-  nextflow run main.nf -profile container --input SRR1553428
+  nextflow run main.nf -profile container --csv samples.csv
 
 
 TROUBLESHOOTING
@@ -227,6 +322,9 @@ Internet connection required for first run:
 
 SRA download fails:
   Ensure valid SRA IDs in CSV and internet access to NCBI.
+
+Group field missing in CSV:
+  Ensure CSV has "group" column. Each sample must have a group value.
 
 Clean work directory:
   nextflow clean -f
